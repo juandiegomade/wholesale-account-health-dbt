@@ -9,15 +9,24 @@ a column in a mart, so the dashboard never re-implements business logic.
 2. Project `excellent-badge-514402-s5` → dataset `dbt_dev`. (Switch to `analytics` once a prod run exists.)
 3. Load these tables, **Import** mode (the largest is 780k rows):
    `mart_opportunity_summary`, `mart_account_recency`, `mart_fulfillment_gaps`, `mart_data_quality`, `fct_order_lines`, `dim_accounts`, `dim_products`.
-4. Relationships (Model view), all single direction, one-to-many:
-   - `dim_accounts[account_key]` → `fct_order_lines[account_key]`
-   - `dim_products[product_key]` → `fct_order_lines[product_key]`
-   - `dim_accounts[account_key]` → `mart_account_recency[account_key]` (one-to-one)
+4. Relationships (built and checked on 2026-12-04). Delete whatever Power BI auto-detects first: it treats `mart_opportunity_summary` as a lookup table for `source_system`, which makes paths ambiguous and silently deactivates `fct_order_lines → dim_products`.
+
+   | From (many) | To (one) | Direction |
+   |---|---|---|
+   | `fct_order_lines[account_key]` | `dim_accounts[account_key]` | single |
+   | `fct_order_lines[product_key]` | `dim_products[product_key]` | single |
+   | `mart_account_recency[account_key]` | `dim_accounts[account_key]` | single |
+   | `dim_accounts[source_system]` | `Source[source_system]` | single |
+   | `mart_opportunity_summary[source_system]` | `Source[source_system]` | single |
+   | `mart_data_quality[source_system]` | `Source[source_system]` | single |
+   | `mart_fulfillment_gaps[source_system]` | `Source[source_system]` | single |
+
+   `Source` is a calculated table, `DISTINCT ( mart_opportunity_summary[source_system] )`. Every filter on source flows from it, so one slicer filters every page. `fct_order_lines` and `mart_account_recency` get the source filter through `dim_accounts`, which keeps a single path to each table.
 
 ## Global rule: never mix sources
 
 Sunbelt is in USD and Online Retail II in GBP. Every page gets a **single-select slicer on
-`source_system`**, default `sunbelt`. Never show a total that adds both.
+`Source[source_system]`** (sync it across pages: View → Sync slicers), default `sunbelt`. Never show a total that adds both.
 
 ## Measures (DAX)
 
@@ -73,6 +82,21 @@ Proof the numbers can be trusted.
 | Table | sku, fill_rate (%), short_line_count, potential_unfilled_revenue | |
 | Bar chart | `mart_data_quality` line_status, line_count | "included" first, then each exclusion reason |
 | Card | Lines Kept % | Sunbelt 99.6%, Online Retail 74.3% |
+
+## Model check (DAX, run 2026-12-04)
+
+| | Sunbelt | Online Retail II |
+|---|---|---|
+| Total Opportunity | 215,395 | 3,302,544 |
+| Revenue at Risk | 199,027 | 3,302,544 |
+| Unfilled Display | 16,368 | Not measurable |
+| Dormant Accounts | 9 | 2,967 |
+| Share of Revenue at Risk | 17.7% | 19.3% |
+| Lines Kept % | 99.6% | 74.3% |
+| Fact lines / revenue | 3,406 / 1,121,892 | 776,596 / 17,068,583 |
+| One-time dormant accounts | 0 | 1,251 |
+
+All match the BigQuery marts.
 
 ## Check before you screenshot
 
