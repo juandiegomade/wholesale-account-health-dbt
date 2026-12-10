@@ -100,9 +100,39 @@ sqlfluff lint models tests
 Every pull request runs sqlfluff and `dbt build` in a separate `dbt_ci` dataset. The dbt job needs two repository secrets (Settings → Secrets and variables → Actions):
 
 - `GCP_PROJECT_ID`: the Google Cloud project ID.
-- `GCP_KEYFILE_JSON`: the JSON key of a service account with the roles **BigQuery Data Editor** and **BigQuery Job User**.
+- `GCP_KEYFILE_JSON`: the JSON key of a service account that can only do what CI needs.
 
 Without the secrets, the dbt job is skipped and only the lint runs.
+
+The service account gets the narrowest roles that work: run queries, read `raw`, write `dbt_ci`. Nothing else in the project.
+
+```bash
+PROJECT=<your-gcp-project-id>
+SA=dbt-ci@$PROJECT.iam.gserviceaccount.com
+
+gcloud iam service-accounts create dbt-ci --project=$PROJECT --display-name="dbt CI (GitHub Actions)"
+gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$SA --role=roles/bigquery.jobUser
+```
+
+Dataset-level access, in the BigQuery console (dataset → Sharing → Permissions) or as SQL. The `dbt_ci` dataset must exist first (create it once, empty):
+
+```sql
+grant `roles/bigquery.dataViewer` on schema `<your-gcp-project-id>.raw`
+  to "serviceAccount:dbt-ci@<your-gcp-project-id>.iam.gserviceaccount.com";
+grant `roles/bigquery.dataEditor` on schema `<your-gcp-project-id>.dbt_ci`
+  to "serviceAccount:dbt-ci@<your-gcp-project-id>.iam.gserviceaccount.com";
+```
+
+Then create the key outside the repo, store it as the secret, and delete the local copy:
+
+```bash
+gcloud iam service-accounts keys create ~/dbt-ci-key.json --iam-account=$SA
+gh secret set GCP_PROJECT_ID --body "$PROJECT"
+gh secret set GCP_KEYFILE_JSON < ~/dbt-ci-key.json
+rm ~/dbt-ci-key.json
+```
+
+**Sandbox expiry.** Sandbox tables expire 60 days after they are created, and a reload into an existing table does not reset that date. `scripts/load_raw.py` drops and recreates each raw table so every run starts a fresh 60 days, and it prints the new expiry date. Rerun it, then `dbt build`, before the date it printed.
 
 ## What I would do next
 
