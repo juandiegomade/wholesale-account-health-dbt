@@ -3,6 +3,10 @@
 # Local development uses your own Google login:
 #   gcloud auth application-default login
 #
+# Every target reads the project from GCP_PROJECT_ID and has no fallback on purpose:
+# if the variable is not set, dbt stops with an error instead of writing to a
+# project you did not mean to use.
+#
 # CI (GitHub Actions) uses a service account key passed in as a secret.
 
 wholesale_account_health:
@@ -11,7 +15,7 @@ wholesale_account_health:
     dev:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT_ID', 'excellent-badge-514402-s5') }}"
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
       dataset: dbt_dev
       location: US
       threads: 4
@@ -31,7 +35,7 @@ wholesale_account_health:
     prod:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT_ID', 'excellent-badge-514402-s5') }}"
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
       dataset: analytics
       location: US
       threads: 4

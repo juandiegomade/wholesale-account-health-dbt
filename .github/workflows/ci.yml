@@ -4,7 +4,8 @@ name: CI
 #   GCP_PROJECT_ID   - the Google Cloud project ID
 #   GCP_KEYFILE_JSON - the full JSON key of a service account with the roles
 #                      BigQuery Data Editor and BigQuery Job User
-# Without them the dbt job is skipped, not failed.
+# Without them the dbt job is skipped and shows as "skipped" (grey) in the checks
+# list, so a green check always means dbt build actually ran.
 
 on:
   pull_request:
@@ -29,8 +30,30 @@ jobs:
       - run: pip install -r requirements.txt
       - run: sqlfluff lint models tests
 
+  secrets-check:
+    name: Check for Google Cloud secrets
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_KEYFILE_JSON: ${{ secrets.GCP_KEYFILE_JSON }}
+        run: |
+          if [ -n "$GCP_PROJECT_ID" ] && [ -n "$GCP_KEYFILE_JSON" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GCP secrets are not set, so the dbt build job is skipped."
+            echo "### dbt build skipped: GCP secrets are not set (see README, CI setup)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   dbt:
     name: dbt build
+    needs: secrets-check
+    # Job-level condition: without secrets the whole job is reported as skipped.
+    if: needs.secrets-check.outputs.available == 'true'
     runs-on: ubuntu-latest
     env:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
@@ -40,42 +63,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check for Google Cloud secrets
-        id: secrets
-        run: |
-          if [ -n "$GCP_PROJECT_ID" ] && [ -n "$GCP_KEYFILE_JSON" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::GCP secrets are not set, so dbt build was skipped."
-          fi
-
       - uses: actions/setup-python@v5
-        if: steps.secrets.outputs.available == 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Install dependencies
-        if: steps.secrets.outputs.available == 'true'
         run: pip install -r requirements.txt
 
       - name: Write credentials and profile
-        if: steps.secrets.outputs.available == 'true'
         run: |
           printf '%s' "$GCP_KEYFILE_JSON" > "$GCP_KEYFILE_PATH"
           cp profiles.example.yml profiles.yml
 
       - name: dbt build (models and tests, into the dbt_ci dataset)
-        if: steps.secrets.outputs.available == 'true'
         run: dbt build --target ci
 
       - name: Generate dbt docs
-        if: steps.secrets.outputs.available == 'true' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         run: dbt docs generate --target ci --static
 
       - name: Upload docs
-        if: steps.secrets.outputs.available == 'true' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: dbt-docs
