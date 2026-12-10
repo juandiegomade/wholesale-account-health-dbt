@@ -102,7 +102,7 @@ Every pull request runs sqlfluff and `dbt build` in a separate `dbt_ci` dataset.
 - `GCP_PROJECT_ID`: the Google Cloud project ID.
 - `GCP_KEYFILE_JSON`: the JSON key of a service account that can only do what CI needs.
 
-Without the secrets, the dbt job is skipped and only the lint runs.
+Without the secrets, the `dbt build` job is reported as **skipped** (grey, not green) and only the lint runs. A green `dbt build` check always means the build really ran.
 
 The service account gets the narrowest roles that work: run queries, read `raw`, write `dbt_ci`. Nothing else in the project.
 

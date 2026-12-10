@@ -14,7 +14,7 @@ Prerequisites:
     python scripts/convert_online_retail_xlsx.py path/to/online_retail_II.xlsx data/
 
 Usage:
-    python scripts/load_raw.py --project excellent-badge-514402-s5
+    python scripts/load_raw.py --project <your-gcp-project-id>
 """
 
 import argparse
