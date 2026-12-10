@@ -1,7 +1,9 @@
 """Load the raw CSV files into BigQuery's `raw` dataset.
 
-Every run fully replaces the raw tables (WRITE_TRUNCATE), so it is safe to rerun at
-any time. That matters on the BigQuery sandbox, where tables expire after 60 days.
+Every run drops and recreates the raw tables, so it is safe to rerun at any time.
+That matters on the BigQuery sandbox, where tables expire 60 days after they are
+created. A WRITE_TRUNCATE load alone replaces the data but keeps the old expiry date,
+so the table is dropped first to start a fresh 60 days.
 
 All columns land as STRING on purpose: raw tables mirror the files exactly, and
 type casting happens in the dbt staging models, where failures are visible and tested.
@@ -69,6 +71,9 @@ def load_table(client: bigquery.Client, dataset: str, filename: str, table: str,
 
     expected_rows = count_rows_and_check_header(path, columns)
     table_id = f"{client.project}.{dataset}.{table}"
+    # Drop first so the table is recreated and gets a new expiry from the dataset
+    # default. If the load below fails, rerun the script.
+    client.delete_table(table_id, not_found_ok=True)
     job_config = bigquery.LoadJobConfig(
         source_format=bigquery.SourceFormat.CSV,
         skip_leading_rows=1,
@@ -81,9 +86,14 @@ def load_table(client: bigquery.Client, dataset: str, filename: str, table: str,
         job = client.load_table_from_file(f, table_id, job_config=job_config)
     job.result()
 
-    loaded_rows = client.get_table(table_id).num_rows
+    loaded = client.get_table(table_id)
+    loaded_rows = loaded.num_rows
     status = "OK" if loaded_rows == expected_rows else "MISMATCH"
-    print(f"[{status}] {table_id}: {loaded_rows:,} rows loaded, {expected_rows:,} rows in {filename}")
+    expires = f"{loaded.expires:%Y-%m-%d %H:%M} UTC" if loaded.expires else "never"
+    print(
+        f"[{status}] {table_id}: {loaded_rows:,} rows loaded, {expected_rows:,} rows in {filename}; "
+        f"expires {expires}"
+    )
     if status != "OK":
         raise SystemExit(1)
 
