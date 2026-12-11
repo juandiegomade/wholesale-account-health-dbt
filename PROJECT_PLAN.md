@@ -210,7 +210,7 @@ wholesale-account-health-dbt/
 - **Decided (Nov 14): non-merchandise lines.** Excluded from revenue with reason `non_merchandise`.
 - **Added rule, not in the Python pipeline:** lines with no price or a price of zero or less are excluded (`no_price`, 61 Online Retail lines, 0 Sunbelt lines), because a free line is not a sale and would count as recent activity. Sunbelt parity is unaffected.
 - **dbt_utils dropped.** Its checks are written as singular tests instead, so the project has no package dependencies.
-- **Docs hosting:** CI uploads a static docs page as a build artifact; publishing it on GitHub Pages is still open.
+- **Decided (Dec 11): docs hosting.** GitHub Pages, deployed by CI from `main` after a green `dbt build`. No extra tool: Pages and Actions are already in the stack.
 
 ---
 
