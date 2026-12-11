@@ -9,7 +9,9 @@ It rebuilds the logic of a Python pipeline I had already validated, as tested an
 
 **Stack:** BigQuery (free sandbox) · dbt Core 1.12 · sqlfluff · GitHub Actions · Power BI
 
-> Status: models, tests and CI are done. Dashboard and published docs site are next. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
+**Docs site (models, columns, tests and lineage graph):** https://juandiegomade.github.io/wholesale-account-health-dbt/
+
+> Status: models, tests, CI and the docs site are done. The dashboard is next. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Results
 
@@ -149,6 +151,8 @@ echo "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/pro
 ```
 
 The last line prints the value for `GCP_WORKLOAD_IDENTITY_PROVIDER`.
+
+**Docs site.** Every push to `main` that passes `dbt build` regenerates the docs (`dbt docs generate --static`, one self-contained page) and publishes it to GitHub Pages, so the site always matches the last green build. Pull requests never change it. One-time setup: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
 **Sandbox expiry.** Sandbox tables expire 60 days after they are created, and a reload into an existing table does not reset that date. `scripts/load_raw.py` drops and recreates each raw table so every run starts a fresh 60 days, and it prints the new expiry date. Rerun it, then `dbt build`, before the date it printed.
 

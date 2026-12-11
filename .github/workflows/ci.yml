@@ -7,6 +7,9 @@ name: CI
 #   GCP_SERVICE_ACCOUNT            - the dbt-ci service account email
 # Without them the dbt job is skipped and shows as "skipped" (grey) in the checks
 # list, so a green check always means dbt build actually ran.
+#
+# On main, the dbt job also generates the docs site and the docs job publishes it to
+# GitHub Pages (Settings -> Pages -> Source: GitHub Actions must be set once).
 
 on:
   pull_request:
@@ -91,9 +94,35 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: dbt docs generate --target ci --static
 
+      # dbt writes one self-contained page; Pages serves index.html at the site root.
+      - name: Package docs for GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p site
+          cp target/static_index.html site/index.html
+
       - name: Upload docs
         if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: dbt-docs
-          path: target/static_index.html
+          path: site
+
+  docs:
+    name: Publish docs
+    needs: dbt
+    # Only main publishes. A pull request never changes the public site.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # deploy to GitHub Pages
+      id-token: write   # Pages checks the deployment with an OIDC token
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # Never cancel a deployment halfway; the next one waits its turn.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
