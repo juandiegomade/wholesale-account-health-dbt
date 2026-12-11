@@ -1,9 +1,10 @@
 name: CI
 
-# Lint always runs. The dbt job needs two repository secrets (see README, "CI setup"):
-#   GCP_PROJECT_ID   - the Google Cloud project ID
-#   GCP_KEYFILE_JSON - the full JSON key of a service account with the roles
-#                      BigQuery Data Editor and BigQuery Job User
+# Lint always runs. The dbt job signs in to Google Cloud without a stored key, through
+# Workload Identity Federation, and needs three repository secrets (README, "CI setup"):
+#   GCP_PROJECT_ID                 - the Google Cloud project ID
+#   GCP_WORKLOAD_IDENTITY_PROVIDER - projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT            - the dbt-ci service account email
 # Without them the dbt job is skipped and shows as "skipped" (grey) in the checks
 # list, so a green check always means dbt build actually ran.
 
@@ -39,9 +40,10 @@ jobs:
       - id: check
         env:
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-          GCP_KEYFILE_JSON: ${{ secrets.GCP_KEYFILE_JSON }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
         run: |
-          if [ -n "$GCP_PROJECT_ID" ] && [ -n "$GCP_KEYFILE_JSON" ]; then
+          if [ -n "$GCP_PROJECT_ID" ] && [ -n "$GCP_WORKLOAD_IDENTITY_PROVIDER" ] && [ -n "$GCP_SERVICE_ACCOUNT" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -55,13 +57,21 @@ jobs:
     # Job-level condition: without secrets the whole job is reported as skipped.
     if: needs.secrets-check.outputs.available == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # lets the job request a GitHub OIDC token to exchange with Google
     env:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-      GCP_KEYFILE_JSON: ${{ secrets.GCP_KEYFILE_JSON }}
-      GCP_KEYFILE_PATH: ${{ github.workspace }}/gcp-keyfile.json
       DBT_PROFILES_DIR: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
+
+      # Exchanges the job's GitHub token for short-lived Google credentials and sets
+      # GOOGLE_APPLICATION_CREDENTIALS, which the ci profile picks up (method: oauth).
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - uses: actions/setup-python@v5
         with:
@@ -71,10 +81,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Write credentials and profile
-        run: |
-          printf '%s' "$GCP_KEYFILE_JSON" > "$GCP_KEYFILE_PATH"
-          cp profiles.example.yml profiles.yml
+      - name: Write profile
+        run: cp profiles.example.yml profiles.yml
 
       - name: dbt build (models and tests, into the dbt_ci dataset)
         run: dbt build --target ci
@@ -89,7 +97,3 @@ jobs:
         with:
           name: dbt-docs
           path: target/static_index.html
-
-      - name: Remove credentials
-        if: always()
-        run: rm -f "$GCP_KEYFILE_PATH"

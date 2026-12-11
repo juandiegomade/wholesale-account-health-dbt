@@ -97,24 +97,28 @@ sqlfluff lint models tests
 
 ## CI setup
 
-Every pull request runs sqlfluff and `dbt build` in a separate `dbt_ci` dataset. The dbt job needs two repository secrets (Settings → Secrets and variables → Actions):
+Every pull request runs sqlfluff and `dbt build` in a separate `dbt_ci` dataset. CI signs in to Google Cloud **without a stored key**: GitHub issues the job a short-lived OIDC token, and Workload Identity Federation exchanges it for credentials of a `dbt-ci` service account. That is Google's recommended setup, and new projects block service account keys by default anyway (`iam.disableServiceAccountKeyCreation`).
+
+The dbt job needs three repository secrets (Settings → Secrets and variables → Actions):
 
 - `GCP_PROJECT_ID`: the Google Cloud project ID.
-- `GCP_KEYFILE_JSON`: the JSON key of a service account that can only do what CI needs.
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`: the full provider name, `projects/<number>/locations/global/workloadIdentityPools/github/providers/wholesale-dbt`.
+- `GCP_SERVICE_ACCOUNT`: `dbt-ci@<project-id>.iam.gserviceaccount.com`.
 
-Without the secrets, the `dbt build` job is reported as **skipped** (grey, not green) and only the lint runs. A green `dbt build` check always means the build really ran.
+Without them, the `dbt build` job is reported as **skipped** (grey, not green) and only the lint runs. A green `dbt build` check always means the build really ran.
 
-The service account gets the narrowest roles that work: run queries, read `raw`, write `dbt_ci`. Nothing else in the project.
+**1. Service account** with the narrowest roles that work: run queries, read `raw`, write `dbt_ci`.
 
 ```bash
 PROJECT=<your-gcp-project-id>
 SA=dbt-ci@$PROJECT.iam.gserviceaccount.com
+REPO=<owner>/<repo>
 
 gcloud iam service-accounts create dbt-ci --project=$PROJECT --display-name="dbt CI (GitHub Actions)"
-gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$SA --role=roles/bigquery.jobUser
+gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$SA --role=roles/bigquery.jobUser --condition=None
 ```
 
-Dataset-level access, in the BigQuery console (dataset → Sharing → Permissions) or as SQL. The `dbt_ci` dataset must exist first (create it once, empty):
+Dataset-level access, in the BigQuery console (dataset → Share → Manage permissions) or as SQL. The `dbt_ci` dataset must exist first (create it once, empty):
 
 ```sql
 grant `roles/bigquery.dataViewer` on schema `<your-gcp-project-id>.raw`
@@ -123,14 +127,28 @@ grant `roles/bigquery.dataEditor` on schema `<your-gcp-project-id>.dbt_ci`
   to "serviceAccount:dbt-ci@<your-gcp-project-id>.iam.gserviceaccount.com";
 ```
 
-Then create the key outside the repo, store it as the secret, and delete the local copy:
+**2. Workload Identity Federation**, trusting only this repository:
 
 ```bash
-gcloud iam service-accounts keys create ~/dbt-ci-key.json --iam-account=$SA
-gh secret set GCP_PROJECT_ID --body "$PROJECT"
-gh secret set GCP_KEYFILE_JSON < ~/dbt-ci-key.json
-rm ~/dbt-ci-key.json
+PROJECT_NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project=$PROJECT
+
+gcloud iam workload-identity-pools create github --project=$PROJECT --location=global \
+  --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc wholesale-dbt --project=$PROJECT \
+  --location=global --workload-identity-pool=github --display-name="wholesale-account-health-dbt" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository=='$REPO'"
+
+gcloud iam service-accounts add-iam-policy-binding $SA --project=$PROJECT \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+
+echo "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/wholesale-dbt"
 ```
+
+The last line prints the value for `GCP_WORKLOAD_IDENTITY_PROVIDER`.
 
 **Sandbox expiry.** Sandbox tables expire 60 days after they are created, and a reload into an existing table does not reset that date. `scripts/load_raw.py` drops and recreates each raw table so every run starts a fresh 60 days, and it prints the new expiry date. Rerun it, then `dbt build`, before the date it printed.
 
