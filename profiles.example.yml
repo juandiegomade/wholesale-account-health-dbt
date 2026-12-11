@@ -7,7 +7,9 @@
 # if the variable is not set, dbt stops with an error instead of writing to a
 # project you did not mean to use.
 #
-# CI (GitHub Actions) uses a service account key passed in as a secret.
+# CI (GitHub Actions) has no key: google-github-actions/auth signs in through Workload
+# Identity Federation and sets GOOGLE_APPLICATION_CREDENTIALS, which `method: oauth`
+# reads like any other Application Default Credentials.
 
 wholesale_account_health:
   target: dev
@@ -24,9 +26,8 @@ wholesale_account_health:
 
     ci:
       type: bigquery
-      method: service-account
+      method: oauth
       project: "{{ env_var('GCP_PROJECT_ID') }}"
-      keyfile: "{{ env_var('GCP_KEYFILE_PATH') }}"
       dataset: dbt_ci
       location: US
       threads: 4
