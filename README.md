@@ -34,6 +34,10 @@ How to read these numbers:
 - **Online Retail II covers two years and many one-time buyers**, so half its accounts are dormant by the 90-day rule. 1,251 of the 2,967 dormant accounts (42%) ordered only once. The dormant list peaks among accounts whose last order was in Oct–Nov 2010 (268 and 311, the pre-Christmas season), and 45% of those were one-time buyers. The win-back list worth calling is the repeat buyers, which the dashboard separates with a One-time / Repeat filter.
 - **"Not measurable" is not zero.** Online Retail II has no shipped quantities, so the fulfillment analysis leaves it out instead of reporting £0.
 
+![Power BI dashboard, page 1 with Online Retail II selected](dashboards/screenshots/page1_overview_online_retail.png)
+
+*The same page on the real data (GBP): 2,967 dormant accounts, the Oct–Nov 2010 peak, and "Not measurable" where the source has no shipment data.*
+
 ## What the data taught me
 
 | Problem found in the data | Why it matters | How the project handles it |
