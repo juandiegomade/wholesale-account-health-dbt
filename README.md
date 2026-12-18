@@ -31,7 +31,7 @@ It rebuilds the logic of a Python pipeline I had already validated, as tested an
 How to read these numbers:
 
 - **Revenue at risk is not lost revenue.** It is what the now-dormant accounts bought during the period. It sizes the win-back list; it does not forecast what comes back.
-- **Online Retail II covers two years and many one-time buyers**, so half its accounts are dormant by the 90-day rule. 1,251 of the 2,967 dormant accounts ordered only once, and the dormant list spikes among accounts whose last order was in Oct–Nov 2010 (268 and 311): holiday-season buyers who never came back. The real win-back list is the repeat buyers, which the dashboard separates with a One-time / Repeat filter.
+- **Online Retail II covers two years and many one-time buyers**, so half its accounts are dormant by the 90-day rule. 1,251 of the 2,967 dormant accounts (42%) ordered only once. The dormant list peaks among accounts whose last order was in Oct–Nov 2010 (268 and 311, the pre-Christmas season), and 45% of those were one-time buyers. The win-back list worth calling is the repeat buyers, which the dashboard separates with a One-time / Repeat filter.
 - **"Not measurable" is not zero.** Online Retail II has no shipped quantities, so the fulfillment analysis leaves it out instead of reporting £0.
 
 ## What the data taught me
