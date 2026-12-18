@@ -31,16 +31,20 @@ It rebuilds the logic of a Python pipeline I had already validated, as tested an
 How to read these numbers:
 
 - **Revenue at risk is not lost revenue.** It is what the now-dormant accounts bought during the period. It sizes the win-back list; it does not forecast what comes back.
-- **Online Retail II covers two years and many one-time buyers**, so half its accounts are dormant by the 90-day rule. 1,251 of the 2,967 dormant accounts (42%) ordered only once. The dormant list peaks among accounts whose last order was in Oct–Nov 2010 (268 and 311, the pre-Christmas season), and 45% of those were one-time buyers. The repeat buyers are where the money is: 1,716 dormant repeat accounts hold £2,885,858 (87% of the revenue at risk), while the 1,251 one-time buyers hold £416,686 (13%). Filtering out one-time buyers cuts the call list by 42% and keeps 87% of the revenue at risk.
+- **Online Retail II covers two years and many one-time buyers**, so half its accounts are dormant by the 90-day rule. 1,251 of the 2,967 dormant accounts (42%) ordered only once.
+- **"Not measurable" is not zero.** Online Retail II has no shipped quantities, so the fulfillment analysis leaves it out instead of reporting £0.
+
+### On the real data
+
+![Power BI dashboard, page 1 with Online Retail II selected](dashboards/screenshots/page1_overview_online_retail.png)
+
+*The overview on Online Retail II (GBP): 2,967 dormant accounts, and "Not measurable" where the source has no shipment data. The dormant list peaks among accounts whose last order was in Oct–Nov 2010 (268 and 311, the pre-Christmas season); 45% of those were one-time buyers.*
+
+The repeat buyers are where the money is: 1,716 dormant repeat accounts hold £2,885,858 (87% of the revenue at risk), while the 1,251 one-time buyers hold £416,686 (13%). Filtering out one-time buyers cuts the call list by 42% and keeps 87% of the revenue at risk.
 
 ![Power BI dashboard, page 2: win-back list for Online Retail II, repeat buyers only](dashboards/screenshots/page2_winback_online_retail_repeat.png)
 
 *Page 2, the win-back list, filtered to dormant repeat buyers: who to call, sorted by what they were worth, and how long each has been gone. 696 of the 1,716 have not ordered in over a year.*
-- **"Not measurable" is not zero.** Online Retail II has no shipped quantities, so the fulfillment analysis leaves it out instead of reporting £0.
-
-![Power BI dashboard, page 1 with Online Retail II selected](dashboards/screenshots/page1_overview_online_retail.png)
-
-*The same page on the real data (GBP): 2,967 dormant accounts, the Oct–Nov 2010 peak, and "Not measurable" where the source has no shipment data.*
 
 ## What the data taught me
 
