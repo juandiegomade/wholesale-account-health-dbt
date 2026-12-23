@@ -82,7 +82,7 @@ marts (tables)         fct_order_lines · dim_accounts · dim_products
 
 Design choices worth knowing:
 
-- **Staging never removes rows.** It only makes them readable. That keeps one place (the cleaning model) responsible for every business decision.
+- **Staging removes no business rows.** Its one deletion is the nine days the workbook repeats across its two sheets, which are source duplicates, not sales (a test proves the copies are identical). Everything else is only made readable, which keeps one place (the cleaning model) responsible for every business decision.
 - **Business rules classify instead of filtering.** That is what makes the data quality report possible.
 - **Thresholds are variables** (`dormant_days: 90`, `at_risk_days: 45`), so a different business can change them without touching SQL.
 - **No incremental models.** The BigQuery sandbox does not allow the statements they need, and at one million rows a full rebuild takes seconds.
