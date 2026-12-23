@@ -11,7 +11,7 @@ It rebuilds the logic of a Python pipeline I had already validated, as tested an
 
 **Docs site (models, columns, tests and lineage graph):** https://juandiegomade.github.io/wholesale-account-health-dbt/
 
-> Status: models, tests, CI, docs site and dashboard pages 1–2 are done. Dashboard page 3 (data quality) is next. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
+> Status: complete. Models, tests, CI, docs site and the three-page Power BI dashboard are done. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ![Power BI dashboard, page 1: revenue opportunity overview for Sunbelt](dashboards/screenshots/page1_overview.png)
 
@@ -60,6 +60,10 @@ The repeat buyers are where the money is: 1,716 dormant repeat accounts hold £2
 
 Nothing is silently deleted. Every line gets an `exclusion_reason` (or none), and `mart_data_quality` shows the count for each reason.
 
+![Power BI dashboard, page 3: data quality for Sunbelt](dashboards/screenshots/page3_data_quality.png)
+
+*Page 3 shows the same accounting in the dashboard: lines kept and excluded by reason, and where orders went unfilled. Its product total ($16,368, fill rate 99.0%) is the potential unfilled revenue the parity test checks. On Online Retail II the products table is titled "not measurable", because that source does not record shipped quantities.*
+
 ## How it is built
 
 ```
@@ -78,7 +82,7 @@ marts (tables)         fct_order_lines · dim_accounts · dim_products
 
 Design choices worth knowing:
 
-- **Staging never removes rows.** It only makes them readable. That keeps one place (the cleaning model) responsible for every business decision.
+- **Staging removes no business rows.** Its one deletion is the nine days the workbook repeats across its two sheets, which are source duplicates, not sales (a test proves the copies are identical). Everything else is only made readable, which keeps one place (the cleaning model) responsible for every business decision.
 - **Business rules classify instead of filtering.** That is what makes the data quality report possible.
 - **Thresholds are variables** (`dormant_days: 90`, `at_risk_days: 45`), so a different business can change them without touching SQL.
 - **No incremental models.** The BigQuery sandbox does not allow the statements they need, and at one million rows a full rebuild takes seconds.
