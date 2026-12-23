@@ -11,7 +11,7 @@ It rebuilds the logic of a Python pipeline I had already validated, as tested an
 
 **Docs site (models, columns, tests and lineage graph):** https://juandiegomade.github.io/wholesale-account-health-dbt/
 
-> Status: models, tests, CI, docs site and dashboard pages 1–2 are done. Dashboard page 3 (data quality) is next. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
+> Status: complete. Models, tests, CI, docs site and the three-page Power BI dashboard are done. See [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ![Power BI dashboard, page 1: revenue opportunity overview for Sunbelt](dashboards/screenshots/page1_overview.png)
 
@@ -59,6 +59,10 @@ The repeat buyers are where the money is: 1,716 dormant repeat accounts hold £2
 | Sunbelt: 20 lines with no shipped quantity | Revenue cannot be computed | Assumed shipped in full, and flagged so the assumption can be counted |
 
 Nothing is silently deleted. Every line gets an `exclusion_reason` (or none), and `mart_data_quality` shows the count for each reason.
+
+![Power BI dashboard, page 3: data quality for Sunbelt](dashboards/screenshots/page3_data_quality.png)
+
+*Page 3 shows the same accounting in the dashboard: lines kept and excluded by reason, and where orders went unfilled. Its product total ($16,368, fill rate 99.0%) is the potential unfilled revenue the parity test checks. On Online Retail II the products table is titled "not measurable", because that source does not record shipped quantities.*
 
 ## How it is built
 
